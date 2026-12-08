@@ -209,11 +209,11 @@ export function HydrologyChart({
   const maxIterPhi = niceMax(Math.max(...result.phiIterations.map((it) => it.phiRate), result.phiIndexRate, 0.5) * 1.25, 1);
 
   return (
-    <div className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden">
+    <div className="w-full max-w-full flex-1 min-w-0 bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden">
       {/* Toolbar */}
-      <div className="no-print px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div
-          className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto"
+          className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto max-w-full"
           role="tablist"
           aria-label="Hydrological chart views"
         >
@@ -270,7 +270,7 @@ export function HydrologyChart({
       </div>
 
       {/* Live Inspection Readout & Layer Controls */}
-      <div className="no-print px-5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="no-print px-4 sm:px-5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
         {activeMode === 'mass-curve' ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums text-slate-700">
             <span className="font-sans font-semibold text-slate-900">Mass Balance:</span>
@@ -310,7 +310,7 @@ export function HydrologyChart({
         )}
 
         {activeMode === 'combined' && (
-          <div className="flex items-center gap-4 text-slate-600">
+          <div className="flex flex-wrap items-center gap-4 text-slate-600">
             <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -343,7 +343,7 @@ export function HydrologyChart({
       </div>
 
       {/* SVG Plot Stage */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+      <div className="p-4 sm:p-5 flex-1 min-w-0 w-full flex flex-col justify-between gap-4 overflow-x-auto">
         {n === 0 ? (
           <div className="h-[420px] flex flex-col items-center justify-center text-center text-slate-500 border border-dashed border-slate-200 rounded-lg">
             <p className="text-sm font-medium text-slate-700">No hydrological records available</p>
@@ -358,7 +358,7 @@ export function HydrologyChart({
             aria-label={chartTitle}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => setHoveredIdx(null)}
-            className="w-full h-auto max-h-[540px] select-none cursor-crosshair"
+            className="block w-full max-w-full h-auto max-h-[540px] select-none cursor-crosshair"
           >
             {/* ==================== MODE 1: COMBINED INVERTED HYETOGRAPH + HYDROGRAPH ==================== */}
             {activeMode === 'combined' && (
