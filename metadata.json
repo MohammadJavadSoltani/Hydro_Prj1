@@ -1,0 +1,6 @@
+{
+  "name": "KNTU HydroLab — Direct Runoff & φ-Index Analyzer",
+  "description": "Interactive hydrological engineering laboratory by K. N. Toosi University of Technology (KNTU) for Direct Runoff Hydrograph (DRH), φ-index, and Excess Rainfall Hyetograph (ERH) determination.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
