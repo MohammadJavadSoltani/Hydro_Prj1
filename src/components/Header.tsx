@@ -5,7 +5,7 @@ interface HeaderProps {
   onOpenExport: () => void;
 }
 
-export const KNTU_LOGO_URL = '/assets/aistudio/_____________66ef463b.png';
+export const KNTU_LOGO_URL = `${import.meta.env.BASE_URL}assets/aistudio/_____________66ef463b.png`;
 
 export function Header({ onOpenExport }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
