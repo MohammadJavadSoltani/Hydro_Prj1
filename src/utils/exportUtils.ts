@@ -150,3 +150,124 @@ export async function exportChartPng(
     img.src = url;
   });
 }
+
+export function exportGenericCsv(filenameBase: string, headers: string[], rows: (string | number)[][]) {
+  const escape = (val: string | number) => {
+    const s = String(val);
+    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [
+    '# KNTU HydroLab — K. N. Toosi University of Technology',
+    `# Module Export: ${filenameBase}`,
+    headers.map(escape).join(','),
+    ...rows.map((r) => r.map(escape).join(',')),
+  ];
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  triggerDownload(blob, `${sanitizeFilename(filenameBase)}.csv`);
+}
+
+export function exportModuleSvg(svgElement: SVGSVGElement | null, filenameBase: string) {
+  if (!svgElement) return;
+  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bgRect.setAttribute('width', '100%');
+  bgRect.setAttribute('height', '100%');
+  bgRect.setAttribute('fill', '#ffffff');
+  clone.insertBefore(bgRect, clone.firstChild);
+
+  const serializer = new XMLSerializer();
+  const blob = new Blob([serializer.serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+  triggerDownload(blob, `${sanitizeFilename(filenameBase)}.svg`);
+}
+
+export async function exportModulePng(
+  svgElement: SVGSVGElement | null,
+  title: string,
+  subtitle: string,
+  filenameBase: string
+): Promise<boolean> {
+  if (!svgElement) return false;
+  const viewBox = svgElement.viewBox.baseVal;
+  const svgWidth = viewBox && viewBox.width > 0 ? viewBox.width : 860;
+  const svgHeight = viewBox && viewBox.height > 0 ? viewBox.height : 360;
+
+  const scale = 2;
+  const headerHeight = 72;
+  const footerHeight = 36;
+  const paddingX = 24;
+  const canvasWidth = (svgWidth + paddingX * 2) * scale;
+  const canvasHeight = (svgHeight + headerHeight + footerHeight) * scale;
+
+  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', String(svgWidth));
+  clone.setAttribute('height', String(svgHeight));
+
+  const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], {
+    type: 'image/svg+xml;charset=utf-8',
+  });
+  const url = URL.createObjectURL(svgBlob);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        resolve(false);
+        return;
+      }
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvasWidth / scale, canvasHeight / scale);
+
+      ctx.fillStyle = '#1E2A78';
+      ctx.fillRect(0, 0, canvasWidth / scale, 4);
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = '700 16px "DM Sans", system-ui, sans-serif';
+      ctx.fillText(`KNTU HydroLab — ${title}`, paddingX, 30);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 11.5px "DM Sans", system-ui, sans-serif';
+      ctx.fillText(subtitle, paddingX, 50);
+
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(paddingX, headerHeight - 8);
+      ctx.lineTo(svgWidth + paddingX, headerHeight - 8);
+      ctx.stroke();
+
+      ctx.drawImage(img, paddingX, headerHeight, svgWidth, svgHeight);
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '500 11px "DM Sans", system-ui, sans-serif';
+      ctx.fillText(
+        'K. N. Toosi University of Technology (KNTU) · Department of Civil & Water Engineering',
+        paddingX,
+        headerHeight + svgHeight + 22
+      );
+
+      URL.revokeObjectURL(url);
+      canvas.toBlob((pngBlob) => {
+        if (pngBlob) {
+          triggerDownload(pngBlob, `${sanitizeFilename(filenameBase)}.png`);
+          resolve(true);
+        } else {
+          resolve(false);
+        }
+      }, 'image/png');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(false);
+    };
+    img.src = url;
+  });
+}
+

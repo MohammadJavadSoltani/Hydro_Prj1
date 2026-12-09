@@ -39,7 +39,7 @@ jobs:
       - name: Type-check and run hydrology unit tests
         run: |
           npm run lint
-          npx tsx --test src/utils/hydrology.test.ts
+          npx tsx --test src/utils/hydrology.test.ts src/utils/appliedHydrology.test.ts
 
       - name: Configure GitHub Pages
         id: pages
