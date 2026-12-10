@@ -14,6 +14,7 @@ import { ExportModal } from './components/ExportModal';
 import { PrintReport } from './components/PrintReport';
 import { CinematicWaterStory } from './components/story/CinematicWaterStory';
 import { InfiltrationModule } from './components/modules/InfiltrationModule';
+import { UnitHydrographModule } from './components/modules/UnitHydrographModule';
 import { ScsConvolutionModule } from './components/modules/ScsConvolutionModule';
 import { MuskingumModule } from './components/modules/MuskingumModule';
 import { HydraulicsModule } from './components/modules/HydraulicsModule';
@@ -44,22 +45,29 @@ const LAB_MODULES: LabModuleMeta[] = [
     subtitle: 'Rawls soil presets, Newton-Raphson Green-Ampt wetting front, ponding onset & rainfall excess',
   },
   {
-    id: 'scs',
+    id: 'unithydrograph',
     code: '03',
-    shortTitle: 'SCS-CN & Convolution',
-    fullTitle: 'SCS Curve Number & Unit Hydrograph Convolution',
+    shortTitle: 'Unit Hydrograph Lab',
+    fullTitle: 'Unit Hydrograph Derivation, Calibration & Design Forecast',
+    subtitle: 'Matrix deconvolution [P]{U} = {Q}, NNLS regularization, S-hydrograph duration shift, and storm convolution',
+  },
+  {
+    id: 'scs',
+    code: '04',
+    shortTitle: 'SCS-CN & Synthetic UH',
+    fullTitle: 'SCS Curve Number & Synthetic Unit Hydrograph Convolution',
     subtitle: 'AMC I/II/III adjustment, weighted land-use CN, NRCS synthetic UH, and multi-pulse superposition',
   },
   {
     id: 'routing',
-    code: '04',
-    shortTitle: 'Muskingum Routing',
-    fullTitle: 'Muskingum Channel Flood Routing',
-    subtitle: 'Flood wave attenuation & translation, numerical stability diagnostics, and storage hysteresis loop',
+    code: '05',
+    shortTitle: 'Muskingum Calibration',
+    fullTitle: 'Muskingum Parameter Calibration (K, X) & Flood Routing',
+    subtitle: 'Storage-loop collapse & NSE optimization, Wilson Ex. 8.1/8.2 hypothetical flood routing, and stability checks',
   },
   {
     id: 'hydraulics',
-    code: '05',
+    code: '06',
     shortTitle: 'Open-Channel Hydraulics',
     fullTitle: 'Open-Channel Uniform & Critical Flow Hydraulics',
     subtitle: 'Manning normal depth, critical energy E(y), Froude regimes, and Belanger hydraulic jumps',
@@ -326,6 +334,7 @@ export default function App() {
         )}
 
         {activeModule === 'infiltration' && <InfiltrationModule />}
+        {activeModule === 'unithydrograph' && <UnitHydrographModule />}
         {activeModule === 'scs' && <ScsConvolutionModule />}
         {activeModule === 'routing' && <MuskingumModule />}
         {activeModule === 'hydraulics' && <HydraulicsModule />}
@@ -345,9 +354,9 @@ export default function App() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 pt-5 text-xs leading-relaxed text-slate-600">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-5 text-xs leading-relaxed text-slate-600">
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">01. Direct Runoff &amp; φ</h3>
+              <h3 className="text-sm font-semibold text-slate-900">01. Direct Runoff &amp; φ-Index</h3>
               <p>
                 Separate baseflow across 5 methods, integrate direct runoff depth <span className="font-mono">r_d</span>, and iteratively solve <span className="font-mono">φ</span>.
               </p>
@@ -357,7 +366,7 @@ export default function App() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">02. Infiltration</h3>
+              <h3 className="text-sm font-semibold text-slate-900">02. Subsurface Infiltration</h3>
               <p>
                 Horton exponential decay, Newton-Raphson implicit Green-Ampt wetting front, and Philip two-term sorptivity.
               </p>
@@ -367,7 +376,17 @@ export default function App() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">03. SCS-CN &amp; UH</h3>
+              <h3 className="text-sm font-semibold text-slate-900">03. Unit Hydrograph Deconvolution</h3>
+              <p>
+                Calibrate watershed unit response <span className="font-mono">U</span> from multi-pulse storms, shift duration via S-curve, and forecast design runoff.
+              </p>
+              <p className="font-mono text-[11px] text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2">
+                U = (PᵀP)⁻¹PᵀQ  |  Q_n = Σ P_m·U_(n−m)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">04. SCS-CN &amp; Synthetic UH</h3>
               <p>
                 Weighted composite Curve Numbers adjusted for AMC I/II/III, convolved with normalized NRCS dimensionless UH.
               </p>
@@ -377,17 +396,17 @@ export default function App() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">04. Muskingum</h3>
+              <h3 className="text-sm font-semibold text-slate-900">05. Muskingum Calibration &amp; Routing</h3>
               <p>
-                Linear reach routing balancing prism and wedge storage with explicit stability window checks.
+                Collapse reach storage loops to extract <span className="font-mono">(K, X)</span>, optimize NSE fit, and route hypothetical floods with stability checks.
               </p>
               <p className="font-mono text-[11px] text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2">
-                2KX ≤ Δt ≤ 2K(1 − X)
+                S = K·[X·I + (1−X)·O]  |  2KX ≤ Δt ≤ 2K(1−X)
               </p>
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">05. Open Channels</h3>
+              <h3 className="text-sm font-semibold text-slate-900">06. Open-Channel Hydraulics</h3>
               <p>
                 Manning uniform flow depth <span className="font-mono">y_n</span>, critical depth <span className="font-mono">y_c</span>, specific energy, and Belanger jumps.
               </p>

@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SOIL_PRESETS, solveGreenAmptCumulative, solveInfiltrationModels } from './infiltration.ts';
 import { DEFAULT_SCS_CONFIG, adjustCurveNumberForAmc, solveScsConvolution } from './scsConvolution.ts';
-import { DEFAULT_MUSKINGUM_CONFIG, solveMuskingumRouting } from './routing.ts';
+import {
+  DEFAULT_MUSKINGUM_CONFIG,
+  MUSKINGUM_CALIBRATION_PRESETS,
+  calibrateMuskingumReach,
+  solveMuskingumRouting,
+} from './routing.ts';
 import { DEFAULT_CHANNEL_CONFIG, computeSectionGeometry, solveOpenChannelHydraulics } from './hydraulics.ts';
+import { UNIT_HYDROGRAPH_PRESETS, solveUnitHydrograph } from './unitHydrograph.ts';
 
 test('Green-Ampt Newton-Raphson solver satisfies implicit residual F - M ln(1 + F/M) = K*t', () => {
   const K = 10.9;
@@ -126,4 +132,97 @@ test('Open-channel hydraulics satisfies Manning equation at y_n, Fr=1 at y_c, an
   });
   assert.equal(circRes.exceedsCircularCapacity, false);
   assert.ok(circRes.normalDepthM > 0 && circRes.normalDepthM < 2.0);
+});
+
+test('KNTU Unit Hydrograph Project reproduces exact deconvolved ordinates, basin area, and [15, 20] mm forecast', () => {
+  const kntuPreset = UNIT_HYDROGRAPH_PRESETS[0];
+  const res = solveUnitHydrograph(kntuPreset);
+
+  // Exact analytical solution for P_e = [10, 30, 20] mm (unit 10 mm) & observed Q_d
+  const expectedU = [10, 40, 60, 200, 1060, 300, 140, 100, 40, 20, 10];
+  assert.equal(res.numRainPulses, 3);
+  assert.equal(res.numUhOrdinates, 11);
+  assert.equal(res.unitHydrograph.length, expectedU.length);
+  expectedU.forEach((val, idx) => {
+    assert.ok(
+      Math.abs(res.unitHydrograph[idx].ordinateCms - val) < 1e-6,
+      `U[${idx + 1}] expected ${val}, got ${res.unitHydrograph[idx].ordinateCms}`
+    );
+  });
+
+  // Zero reconstruction error & exact watershed area (356.4 km²)
+  assert.ok(res.calibrationRmse < 1e-6);
+  assert.ok(Math.abs(res.calibrationNse - 1.0) < 1e-9);
+  assert.ok(Math.abs(res.impliedAreaKm2 - 356.4) < 1e-6);
+
+  // Exact direct runoff forecast for excess rainfall [15 mm, 20 mm] in 1st & 2nd half-hours
+  const expectedForecast = [15, 80, 170, 420, 1990, 2570, 810, 430, 260, 110, 55, 20];
+  assert.equal(res.designForecast.length, expectedForecast.length);
+  expectedForecast.forEach((val, idx) => {
+    assert.ok(
+      Math.abs(res.designForecast[idx].totalDirectRunoffCms - val) < 1e-6,
+      `Forecast[${idx + 1}] expected ${val}, got ${res.designForecast[idx].totalDirectRunoffCms}`
+    );
+  });
+  assert.ok(Math.abs(res.designPeakCms - 2570) < 1e-6);
+  assert.equal(res.designPeakTimeHours, 3.0);
+
+  // Unit depth convention invariance (1 mm vs 10 mm must produce identical forecast)
+  const res1mm = solveUnitHydrograph({ ...kntuPreset, unitDepthMm: 1 });
+  assert.ok(Math.abs(res1mm.uhPeakCms - 106) < 1e-6);
+  assert.ok(Math.abs(res1mm.designPeakCms - 2570) < 1e-6);
+  assert.ok(Math.abs(res1mm.impliedAreaKm2 - 356.4) < 1e-6);
+
+  // S-Hydrograph duration conversion (0.5h -> 1.0h) strictly conserves total UH volume
+  const convertedSum = res.convertedUh.reduce((acc, s) => acc + s.convertedUhCms, 0);
+  assert.ok(Math.abs(convertedSum - res.sumUhCms) < 1e-6);
+
+  // Forward substitution also matches exact noiseless data, and NNLS enforces non-negativity on noisy events
+  const fwdRes = solveUnitHydrograph({ ...kntuPreset, solver: 'forward-substitution' });
+  assert.ok(fwdRes.calibrationRmse < 1e-6);
+
+  const nnlsRes = solveUnitHydrograph(UNIT_HYDROGRAPH_PRESETS[1]);
+  assert.equal(nnlsRes.hasNegativeOrdinates, false);
+  assert.ok(nnlsRes.calibrationNse > 0.99);
+});
+
+test('Muskingum calibration recovers exact synthetic (K, X) and fits KNTU Wilson Ex. 8.1 & 8.2 benchmark', () => {
+  // 1. Exact recovery test on synthetic noiseless reach (K = 18 h, X = 0.25, Δt = 6 h)
+  const syntheticInflow = [15, 25, 65, 130, 185, 200, 175, 135, 95, 65, 45, 32, 24, 19, 16, 15];
+  const truth = solveMuskingumRouting({
+    kHours: 18,
+    xWeight: 0.25,
+    timeStepHours: 6,
+    inflowSeries: syntheticInflow,
+  });
+  const syntheticCal = calibrateMuskingumReach(
+    {
+      id: 'synth',
+      name: 'Synthetic Reach',
+      reference: 'Unit Test',
+      timeStepHours: 6,
+      hypotheticalInitialOutflow: 15,
+      rows: truth.steps.map((s) => ({
+        timeHours: s.timeHours,
+        observedInflow: s.inflow,
+        observedOutflow: s.outflow,
+        hypotheticalInflow: s.inflow * 1.25,
+      })),
+    },
+    'loop-regression'
+  );
+  assert.ok(Math.abs(syntheticCal.loopOptimalK - 18) < 0.08, `Expected K≈18, got ${syntheticCal.loopOptimalK}`);
+  assert.ok(Math.abs(syntheticCal.loopOptimalX - 0.25) < 0.01, `Expected X≈0.25, got ${syntheticCal.loopOptimalX}`);
+  assert.ok(syntheticCal.loopOptimalR2 > 0.9999);
+  assert.ok(syntheticCal.calibrationNse > 0.999);
+
+  // 2. KNTU Wilson Ex. 8.1 & 8.2 benchmark calibration & hypothetical flood routing
+  const wilsonLoop = calibrateMuskingumReach(MUSKINGUM_CALIBRATION_PRESETS[0], 'loop-regression');
+  assert.ok(wilsonLoop.loopOptimalR2 > 0.95, `Expected loop R² > 0.95, got ${wilsonLoop.loopOptimalR2}`);
+  assert.ok(wilsonLoop.calibrationNse > 0.94, `Expected NSE > 0.94, got ${wilsonLoop.calibrationNse}`);
+  assert.ok(wilsonLoop.hypPeakOutflow < wilsonLoop.hypPeakInflow, 'Hypothetical flood peak must attenuate');
+  assert.ok(wilsonLoop.hypPeakLagHours >= 18, 'Hypothetical flood peak must lag significantly');
+
+  const wilsonDirect = calibrateMuskingumReach(MUSKINGUM_CALIBRATION_PRESETS[0], 'outflow-nse');
+  assert.ok(wilsonDirect.directOptimalNse >= wilsonLoop.calibrationNse);
 });

@@ -1,4 +1,4 @@
-export type LabModuleId = 'runoff' | 'infiltration' | 'scs' | 'routing' | 'hydraulics';
+export type LabModuleId = 'runoff' | 'infiltration' | 'unithydrograph' | 'scs' | 'routing' | 'hydraulics';
 
 export interface StorySceneSpec {
   id: string;
@@ -64,8 +64,8 @@ export const STORY_SCENES: StorySceneSpec[] = [
     description:
       'Weight composite watershed curve numbers across antecedent moisture regimes and convolve multi-pulse storms through synthetic NRCS unit hydrographs.',
     equationPreview: 'Qₙ = Σ (P_e,m / 10) · U_{n−m}',
-    targetModule: 'scs',
-    moduleCtaLabel: 'Open SCS-CN & Convolution',
+    targetModule: 'unithydrograph',
+    moduleCtaLabel: 'Open Unit Hydrograph Lab',
     defaultImageUrl: `${BASE}assets/aistudio/Alpine_river_valley_landscape_oi__035d03e4_bd951eac.jpg`,
     defaultVideoUrl: `${BASE}assets/aistudio/Crane_rise_over_river_basin_58bc4754_1080p_4d0a9ce2.mp4`,
     accentHex: '#0369A1',
